@@ -1,6 +1,7 @@
-// Shot — 会話シーン1枚を画面なしで PNG に焼く(README 用 & 回帰検証の源)。
-// 実行: flix run --entrypoint Shot.all → gallery/scene.png
-// 選択肢まで見せたいので、台本の 2 拍目(Ask)を全文表示 + 選択肢が出た状態で焼く。
+// Shot — 代表シーンを画面なしで PNG に焼く(README 用 & 回帰検証の源)。
+// 実行: flix run --entrypoint Shot.all → gallery/scene.png(選択肢) と gallery/log.png(バックログ)。
+// scene は台本の最初の Ask を全文表示 + 選択肢が出た状態。台本が伸びても拍数を数え直さずに済むよう、
+// 「選択肢待ちになるまで進める」で位置を決める。
 
 mod Shot {
     import java.io.File
@@ -14,13 +15,24 @@ mod Shot {
                     texturePath = Map.empty(), fontTtf = "assets/PixelMplus10-Regular.ttf", fontAtlas = atlas,
                     outDir = "gallery", frameW = 960, frameH = 540, gifDelayMs = 66, gifFps = 15 };
         let ui = run { NovelKit.spawnAssets() } with Fs.FileRead.runWithIO;
-        // 選択肢の拍まで進める: 1 拍目を全文へ → 次の拍(Ask)へ → 文字送りを終わらせる(dt 大きく 1 歩)。
-        let world = World.initial(design(), ui)
-            |> World.advance
-            |> World.advance
-            |> World.step(10.0);
+        let asking = walkToAsk(40, World.initial(design(), ui));
+        bake(cfg, atlas, asking, "scene");
+        // ログ: 選択肢を選んで少し進めた履歴を開いた状態(選んだ選択肢の行が写る)。
+        let logged = World.pick(0, asking) |> settle |> World.advance |> settle |> World.openLog;
+        bake(cfg, atlas, World.step(0.0, logged), "log")
+
+    def bake(cfg: Bakery.BakeConfig, atlas: FontAtlas, world: World.World, name: String): Unit \ IO =
         let ctx = { atlas = atlas, visible = { position = Vec2.zero(), size = design() } };
         let (drawables, polygons) = Render.draw(View.frame(ctx, world));
-        Bakery.renderPng(cfg, drawables, polygons, "scene");
-        println("baked: gallery/scene.png")
+        Bakery.renderPng(cfg, drawables, polygons, name);
+        println("baked: gallery/${name}.png")
+
+    /// 文字送りを使い切って 1 拍読み終えた状態にする。
+    def settle(world: World.World): World.World = World.step(10.0, world)
+
+    /// 選択肢待ちになるまで拍を進める(fuel で必ず止まる)。
+    def walkToAsk(fuel: Int32, world: World.World): World.World =
+        let settled = settle(world);
+        if (fuel <= 0 or NovelKit.isAsking(settled#kit)) settled
+        else walkToAsk(fuel - 1, World.advance(settled))
 }

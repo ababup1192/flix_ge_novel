@@ -1,5 +1,6 @@
-// View — 「UI(枠・話者・選択肢)は UiRender、本文(文字送り)は NovelKit.body」を重ねるだけ。
-// 会話窓の見た目は assets/novel_kit/*.ui.json が持ち、ここに座標や色は無い。
+// View — 「UI(枠・話者・選択肢)は UiRender、本文(文字送り)は NovelKit.body、
+// ログの行は NovelLog.body」を重ねるだけ。見た目は assets/novel_kit/*.ui.json が持ち、
+// ここに座標や色は無い。
 
 mod View {
 
@@ -8,7 +9,9 @@ mod View {
             UiRender.itemsWith(_ -> ctx#atlas, _ -> None, world#ui, ctx#visible#size),
             List.append(
                 NovelKit.body(ctx#atlas, world#kit),
-                errorBanner(ctx#atlas, world#docError)))
+                List.append(
+                    NovelLog.body(ctx#atlas, world#log),
+                    errorBanner(ctx#atlas, world#docError))))
 
     /// F1 リロード失敗の表示。ノード名パス付きのエラーがそのまま画面に出る。
     def errorBanner(atlas: FontAtlas, error: Option[String]): List[Render.PlacedItem] =

@@ -1,0 +1,23 @@
+{
+  "$schema": "../../docs/ui.schema.json",
+  "version": 1,
+  "//": "バックログ(会話履歴)の画面。枠・見出し・ヒントだけで、行の中身(過去のセリフと選んだ選択肢)は NovelLog.body が RichText で描く。開閉とスクロールの解釈は Controls。",
+  "defaultFont": "default",
+  "paletteFile": "assets/novel_kit/palette.json",
+
+  "root": {
+    "name": "novel_log", "visible": false,
+    "children": [
+      { "name": "panel", "widget": "box", "abs": [12, 10], "width": 456, "height": 250,
+        "color": "@panel", "cornerRadius": 4, "borderWidth": 1, "borderColor": "@panelBorder",
+        "zIndex": 120,
+        "dir": "column", "pad": [10, 6, 10, 6],
+        "children": [
+          { "name": "title", "widget": "text", "text": "ログ", "fontSize": 9,
+            "tint": "@accent", "zIndex": 122 },
+          { "name": "hint", "widget": "text", "text": "ホイール / ↑↓ でさかのぼる・クリックで戻る", "fontSize": 7,
+            "tint": "@hint", "zIndex": 122, "abs": [4, 232] }
+        ] }
+    ]
+  }
+}

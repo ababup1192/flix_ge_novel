@@ -3,8 +3,8 @@
 #   make test   … テストを実行する
 #   make build  … 実行できる形にビルドする
 #   make check  … 型検査だけ走らせる（一番速い確認）
-#   make bench  … 会話シーン1枚をヘッドレスで焼いて golden/scene.png とバイト比較（回帰検証）
-#   make golden … いまの gallery/scene.png を新しい golden として祝福する
+#   make bench  … 代表シーン（会話・ログ）をヘッドレスで焼いて golden/ とバイト比較（回帰検証）
+#   make golden … いまの gallery/ の代表シーンを新しい golden として祝福する
 
 .PHONY: run test build check bench golden
 
@@ -20,14 +20,20 @@ build:
 check:
 	flix check
 
+SHOTS := scene log
+
 bench:
 	JAVA_TOOL_OPTIONS="-Djava.awt.headless=true" flix run --entrypoint Shot.all
-	@cmp gallery/scene.png golden/scene.png \
-		&& echo "bench OK: gallery/scene.png is byte-identical to golden/scene.png (no regression)" \
-		|| { echo "bench FAILED: gallery/scene.png differs from golden/scene.png."; \
-		     echo "Inspect both images; if the change is intentional, bless it with: make golden"; \
-		     exit 1; }
+	@for name in $(SHOTS); do \
+		cmp "gallery/$$name.png" "golden/$$name.png" \
+			&& echo "bench OK: gallery/$$name.png is byte-identical to golden/$$name.png (no regression)" \
+			|| { echo "bench FAILED: gallery/$$name.png differs from golden/$$name.png."; \
+			     echo "Inspect both images; if the change is intentional, bless it with: make golden"; \
+			     exit 1; }; \
+	done
 
 golden:
-	cp gallery/scene.png golden/scene.png
-	@echo "blessed: golden/scene.png updated from gallery/scene.png"
+	@for name in $(SHOTS); do \
+		cp "gallery/$$name.png" "golden/$$name.png"; \
+		echo "blessed: golden/$$name.png updated from gallery/$$name.png"; \
+	done

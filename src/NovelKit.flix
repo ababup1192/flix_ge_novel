@@ -23,8 +23,10 @@ mod NovelKit {
 
     /// 1 行しゃべって、読み終えたら選択肢を出す。
     pub def ask(speaker: String, text: String, entries: List[UiSlots.Entry]): Kit =
-        { dialog = UiDialog.openWith({ speaker = speaker, body = RichText.plain(text) :: Nil } :: Nil),
-          choices = Some(entries) }
+        // スロットは 6 枠しか無い。あふれた選択肢は黙って隠れて選べなくなるので、書いた時点で断る。
+        if (List.length(entries) > 6) bug!("novel choices overflow: max 6, got ${List.length(entries)}")
+        else { dialog = UiDialog.openWith({ speaker = speaker, body = RichText.plain(text) :: Nil } :: Nil),
+               choices = Some(entries) }
 
     /// 毎フレームの文字送り。
     pub def step(dt: Float64, kit: Kit): Kit =
@@ -52,8 +54,14 @@ mod NovelKit {
     def dialogPaths(): UiDialog.Paths =
         { root = "novel_dialog", speaker = "novel_dialog/panel/speaker" }
 
+    /// 選択肢の項目列を持つパネルの名前パス。UiMenu の listPath に渡す。
+    pub def choicesPath(): String = "novel_choices/panel"
+
+    /// 選択肢 meta の接頭辞。後ろに番号を足して novel/choice/N になる。
+    pub def choicePrefix(): String = "novel/choice/"
+
     def choiceSlots(): UiSlots.SlotSpec =
-        { slotPath = i -> "novel_choices/panel/slot${i}", maxSlots = 6 }
+        { slotPath = i -> "${choicesPath()}/slot${i}", maxSlots = 6 }
 
     /// 毎フレーム、キットの状態を UI へ刻む。本文(スパン)は body が別に描く。
     pub def apply(kit: Kit, ui: UiStore.UiWorld): UiStore.UiWorld =
@@ -77,12 +85,14 @@ mod NovelKit {
 
     /// キットの ui.json 一式を 1 つの UiStore へ spawn する(起動と bake が同じ台帳を見る)。
     pub def spawnAssets(): UiStore.UiWorld \ Fs.FileRead =
-        let ui1 = match UiSpec.spawnAsset("assets/novel_kit/dialog.ui.json", UiStore.empty()) {
-            case Ok((_, ui)) => ui
-            case Err(e)      => bug!("dialog.ui.json: ${JsonCompat.describe(e)}")
-        };
-        match UiSpec.spawnAsset("assets/novel_kit/choices.ui.json", ui1) {
-            case Ok((_, ui)) => ui
-            case Err(e)      => bug!("choices.ui.json: ${JsonCompat.describe(e)}")
+        UiStore.empty()
+            |> spawnOne("assets/novel_kit/dialog.ui.json")
+            |> spawnOne("assets/novel_kit/choices.ui.json")
+            |> spawnOne("assets/novel_kit/log.ui.json")
+
+    def spawnOne(path: String, ui: UiStore.UiWorld): UiStore.UiWorld \ Fs.FileRead =
+        match UiSpec.spawnAsset(path, ui) {
+            case Ok((_, ui1)) => ui1
+            case Err(e)       => bug!("${path}: ${JsonCompat.describe(e)}")
         }
 }

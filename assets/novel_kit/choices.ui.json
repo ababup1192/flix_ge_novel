@@ -3,15 +3,7 @@
   "version": 1,
   "//": "選択肢パネル。チップは固定幅で、幅に収まらない分は wrap で次の行へ折り返す。項目は UiSlots.fill が slot0..slot5 へ流し込む(ラベル = slotN/label、クリックの意味 = slotN の meta)。",
   "defaultFont": "default",
-
-  "palette": {
-    "panel":      { "rgb": [0.121569, 0.113725, 0.196078] },
-    "chip":       { "rgb": [0.180392, 0.184314, 0.309804] },
-    "chipBorder": { "rgb": [0.427451, 0.407843, 0.611765] },
-    "chipHover":  { "rgb": [0.278431, 0.317647, 0.521569] },
-    "hoverEdge":  { "rgb": [0.545098, 0.729412, 1.0] },
-    "label":      { "rgb": [0.921569, 0.941176, 1.0] }
-  },
+  "paletteFile": "assets/novel_kit/palette.json",
 
   "templates": {
     "chip": { "widget": "box", "width": 142, "height": 15, "visible": false,
