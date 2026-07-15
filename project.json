@@ -1,0 +1,23 @@
+{
+  "title": "Flix Novel Kit",
+  "designWidth": 480,
+  "designHeight": 270,
+  "windowWidth": 960,
+  "windowHeight": 540,
+  "windowScale": 2,
+  "clearColor": {
+    "r": 0.086275,
+    "g": 0.078431,
+    "b": 0.145098
+  },
+  "maxDeltaTime": 0.05,
+  "textures": [],
+  "fonts": [
+    {
+      "name": "default",
+      "path": "assets/PixelMplus10-Regular.ttf",
+      "fontSize": 10.0
+    }
+  ],
+  "sounds": []
+}

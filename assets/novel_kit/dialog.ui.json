@@ -1,0 +1,29 @@
+{
+  "$schema": "../../docs/ui.schema.json",
+  "version": 1,
+  "//": "会話窓。話者タグ + 本文置き場 + 進行ヒント。本文(文字送り)は NovelKit.body が RichText.place で描くので、ここは枠と話者だけ。クリックで進む(meta: novel/advance)。",
+  "defaultFont": "default",
+
+  "palette": {
+    "panel":       { "rgb": [0.121569, 0.113725, 0.196078] },
+    "panelBorder": { "rgb": [0.427451, 0.407843, 0.611765] },
+    "accent":      { "rgb": [1.0, 0.847059, 0.290196] },
+    "hint":        { "rgb": [0.478431, 0.454902, 0.611765] }
+  },
+
+  "root": {
+    "name": "novel_dialog", "visible": false,
+    "children": [
+      { "name": "panel", "widget": "box", "abs": [12, 196], "width": 456, "height": 62,
+        "color": "@panel", "cornerRadius": 4, "borderWidth": 1, "borderColor": "@panelBorder",
+        "zIndex": 100, "meta": "novel/advance",
+        "dir": "column", "pad": [10, 5, 10, 5],
+        "children": [
+          { "name": "speaker", "widget": "text", "text": "", "fontSize": 9,
+            "tint": "@accent", "zIndex": 102 },
+          { "name": "hint", "widget": "text", "text": "click / Z", "fontSize": 7,
+            "tint": "@hint", "zIndex": 102, "abs": [396, 46] }
+        ] }
+    ]
+  }
+}

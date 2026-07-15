@@ -1,0 +1,5 @@
+{
+  "json.schemas": [
+    { "fileMatch": ["*.ui.json"], "url": "./docs/ui.schema.json" }
+  ]
+}
