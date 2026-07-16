@@ -19,7 +19,10 @@ mod Shot {
         bake(cfg, atlas, asking, "scene");
         // ログ: 選択肢を選んで少し進めた履歴を開いた状態(選んだ選択肢の行が写る)。
         let logged = World.pick(0, asking) |> settle |> World.advance |> settle |> World.openLog;
-        bake(cfg, atlas, World.step(0.0, logged), "log")
+        bake(cfg, atlas, World.step(0.0, logged), "log");
+        // 行の途中(16.5px 遡り)で止めた絵: 部分行の切り口 = clip、半透明パネル = 下のシーンの透け。
+        // ピクセルスクロールと clip の回帰をこの 1 枚で見張る。
+        bake(cfg, atlas, World.step(0.0, World.scrollLogPx(16.5, logged)), "log_mid")
 
     def bake(cfg: Bakery.BakeConfig, atlas: FontAtlas, world: World.World, name: String): Unit \ IO =
         let ctx = { atlas = atlas, visible = { position = Vec2.zero(), size = design() } };

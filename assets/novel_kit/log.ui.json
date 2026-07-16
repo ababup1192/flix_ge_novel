@@ -9,19 +9,14 @@
     "name": "novel_log", "visible": false,
     "children": [
       { "name": "panel", "widget": "box", "abs": [12, 10], "width": 456, "height": 250,
-        "color": "@panel", "cornerRadius": 4, "borderWidth": 1, "borderColor": "@panelBorder",
+        "color": "@panel", "alpha": 0.92, "cornerRadius": 4, "borderWidth": 1, "borderColor": "@panelBorder",
         "zIndex": 120,
         "dir": "column", "pad": [10, 6, 10, 6],
         "children": [
-          { "name": "coverTop", "widget": "box", "abs": [0, 0], "width": 436, "height": 14,
-            "color": "@panel", "zIndex": 122,
-            "//": "覆い板: ピクセルスクロールで行が部分的に見える端を、パネル色で隠す(クリップの代わり)" },
-          { "name": "coverBottom", "widget": "box", "abs": [0, 212], "width": 436, "height": 26,
-            "color": "@panel", "zIndex": 122 },
           { "name": "title", "widget": "text", "text": "ログ", "fontSize": 9,
-            "tint": "@accent", "zIndex": 123 },
+            "tint": "@accent", "zIndex": 122 },
           { "name": "hint", "widget": "text", "text": "ホイール / ↑↓ でさかのぼる・クリックで戻る", "fontSize": 7,
-            "tint": "@hint", "zIndex": 123, "abs": [4, 232] }
+            "tint": "@hint", "zIndex": 122, "abs": [4, 232] }
         ] }
     ]
   }

@@ -111,9 +111,12 @@ mod NovelLog {
     pub def apply(log: Log, ui: UiStore.UiWorld): UiStore.UiWorld =
         UiStore.setVisible("novel_log", isOpen(log), ui)
 
+    /// 本文の窓。行はこの矩形で切り抜かれる(パネルが半透明でも、はみ出しは clip が消す)。
+    def bodyWindow(): Rect2.Rect2 =
+        { position = { x = 22.0, y = 30.0 }, size = { x = 436.0, y = viewportPx() } }
+
     /// 見えている範囲の行と、上下に「まだある」印(▲▼)を描く。閉じていれば空。
-    /// ピクセル位置の途中では部分行も描き、窓の端からはみ出すぶんは log.ui.json の
-    /// 覆い板(パネル色の coverTop / coverBottom)が隠す — クリップの代わり。
+    /// ピクセル位置の途中では部分行も描き、窓の端からはみ出すぶんは clip が切る。
     pub def body(atlas: FontAtlas, log: Log): List[Render.PlacedItem] =
         match log#view {
             case None => Nil
@@ -130,7 +133,8 @@ mod NovelLog {
                           maxWidth = 436.0, lineGap = 0.0 },
                         line)
                 });
-                List.append(lineItems, markers(size, offsetPx, atlas))
+                List.append(Render.clippedAll(bodyWindow(), lineItems),
+                            markers(size, offsetPx, atlas))
             }
         }
 

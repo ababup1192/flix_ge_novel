@@ -20,7 +20,7 @@ build:
 check:
 	flix check
 
-SHOTS := scene log
+SHOTS := scene log log_mid
 
 bench:
 	JAVA_TOOL_OPTIONS="-Djava.awt.headless=true" flix run --entrypoint Shot.all

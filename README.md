@@ -45,8 +45,8 @@ devbox run make run
   クリックで進むのは panel の `meta: "novel/advance"`。
 - `assets/novel_kit/choices.ui.json` … 選択肢パネル。チップは **wrap** で幅に収まらない分が
   次の行へ折り返す。項目は実行時に UiSlots が slot0..slot5 へ流し込む。
-- `assets/novel_kit/log.ui.json` … バックログの枠・見出し・ヒント・**覆い板**(coverTop/coverBottom。
-  ピクセルスクロールで部分的に見える行の端をパネル色で隠す — クリップの代わり)。行の中身は NovelLog.body が描く。
+- `assets/novel_kit/log.ui.json` … バックログの枠(**半透明** — 下の会話シーンが透ける)・見出し・ヒント。
+  行の中身は NovelLog.body が描き、はみ出しはエンジンの **clip**(Render.clippedAll)が切る。
 - `src/NovelKit.flix` … キットの状態(何を話していて何を選ばせているか)と進め方(純粋)。
   本文の文字送りは UiDialog + RichText.place(字単位折返し)。
 - `src/NovelLog.flix` … バックログ。セリフと選んだ選択肢を積み、「履歴をどう行にするか」だけを持つ(純粋)。
@@ -66,9 +66,10 @@ devbox run make run
 
 ## 注記
 
-- エンジンはローカルの `flix_game_engine`(未リリースの 0.3.2)に **symlink** で依存しています
+- エンジンはローカルの `flix_game_engine`(v0.4.0)に **symlink** で依存しています
   (`lib/github/...` → エンジンの `engine_full/artifact/`)。エンジンを再ビルドすると即反映されます。
-  v0.3.2 の GitHub Release 公開後は通常の依存に戻せます。
+  v0.4.0 は GitHub Release として公開済みです。symlink は共同開発(エンジンと同時に変更を試す)のために
+  維持していますが、通常の Release 依存(自動ダウンロード)でも動きます。
   ホイール入力(`App.Frame` の `wheel`)と、このデモから昇格した
   RichText.wrapLinesBy(行折り)/ UiScroll(スクロール勘定)/ InputMap.wheelSteps(ホイールの目盛り化)は
   エンジン側の新 API です。
