@@ -46,7 +46,8 @@ devbox run make run
 - `assets/novel_kit/log.ui.json` … バックログの枠・見出し・ヒント。行の中身は NovelLog.body が描く。
 - `src/NovelKit.flix` … キットの状態(何を話していて何を選ばせているか)と進め方(純粋)。
   本文の文字送りは UiDialog + RichText.place(字単位折返し)。
-- `src/NovelLog.flix` … バックログ。セリフと選んだ選択肢を積み、遡り位置と行組み(折返し)を持つ(純粋)。
+- `src/NovelLog.flix` … バックログ。セリフと選んだ選択肢を積み、「履歴をどう行にするか」だけを持つ(純粋)。
+  行折りはエンジンの RichText.wrapLinesBy、遡りの勘定は UiScroll に委譲。
 - `src/World.flix` … デモの台本(節ごとの Beat 列)と進行位置。選択肢の行き先は節の名前。
   表示した拍と選んだ選択肢はここでログへ積まれる。
 - `src/Controls.flix` … クリック(hitTestUi + meta 解釈)・キー(InputMap の意図表)・
@@ -65,5 +66,7 @@ devbox run make run
 - エンジンはローカルの `flix_game_engine`(未リリースの 0.3.2)に **symlink** で依存しています
   (`lib/github/...` → エンジンの `engine_full/artifact/`)。エンジンを再ビルドすると即反映されます。
   v0.3.2 の GitHub Release 公開後は通常の依存に戻せます。
-  ホイール入力(`App.Frame` の `wheel`)はこのデモのために足したエンジン側の新フィールドです。
+  ホイール入力(`App.Frame` の `wheel`)と、このデモから昇格した
+  RichText.wrapLinesBy(行折り)/ UiScroll(スクロール勘定)/ InputMap.wheelSteps(ホイールの目盛り化)は
+  エンジン側の新 API です。
 - フォントは PixelMplus10(日本語グリフ入り)。Xolonium は日本語を持たないため差し替えました。

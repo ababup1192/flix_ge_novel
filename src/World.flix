@@ -16,6 +16,8 @@ mod World {
         kit = NovelKit.Kit,
         cursor = Int32,
         log = NovelLog.Log,
+        wheelAcc = Float64,          // ホイールの目盛り未満の持ち越し(InputMap.wheelSteps)
+        wheelHold = Bool,            // ログを閉じた直後、慣性スクロールで開き直さないための抑え
         ui = UiStore.UiWorld,
         docError = Option[String]
     }
@@ -128,7 +130,8 @@ mod World {
 
     pub def initial(_design: Vec2.Vec2, ui: UiStore.UiWorld): World =
         enter("start", 0, { section = "start", idx = 0, kit = NovelKit.closed(),
-                            cursor = 0, log = NovelLog.empty(), ui = ui, docError = None })
+                            cursor = 0, log = NovelLog.empty(), wheelAcc = 0.0,
+                            wheelHold = false, ui = ui, docError = None })
 
     /// 毎フレーム: 文字送りを進め、キットとログの状態を UI へ刻む。
     pub def step(dt: Float64, world: World): World =
@@ -166,7 +169,10 @@ mod World {
 
     pub def openLog(world: World): World = { log = NovelLog.openLog(world#log) | world }
 
-    pub def closeLog(world: World): World = { log = NovelLog.close(world#log) | world }
+    /// ログを閉じる。トラックパッドの慣性スクロールが続いていても即座に開き直さないよう、
+    /// ホイールが一度静かになるまでの抑え(wheelHold)も立てる。
+    pub def closeLog(world: World): World =
+        { log = NovelLog.close(world#log), wheelHold = true | world }
 
     pub def scrollLog(delta: Int32, world: World): World =
         { log = NovelLog.scrollBy(delta, world#log) | world }

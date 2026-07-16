@@ -30,12 +30,22 @@ mod Controls {
     pub def step(frame: App.Frame, world: World.World): World.World =
         World.step(frame#dt, world)
 
-    /// 毎フレームのシステム: 入力の解釈。ログ表示中はログ操作だけ、
-    /// それ以外はホイール上 / X でログを開き、選択肢待ちと通常時で決定の意味を分ける。
-    pub def interact(frame: App.Frame, world: World.World): World.World =
+    /// 毎フレームのシステム: 入力の解釈。ホイールは生 delta を目盛りに畳んでから使う
+    /// (トラックパッドの細かい delta でフレームレート依存の速度にしない)。ログ表示中は
+    /// ログ操作だけ、それ以外はホイール上 / X でログを開き、選択肢待ちと通常時で決定の意味を分ける。
+    pub def interact(frame: App.Frame, world0: World.World): World.World =
+        // ホイールが止まったフレームで持ち越し(端数)を捨てる — 前のジェスチャの残りが
+        // 何分も生き残り、次のひと回しを食ったり、かすかな入力で勝手に発火したりしない。
+        // 閉じ操作で立てた wheelHold も、静かになったここで解ける。
+        let quiet = frame#wheel == 0.0;
+        let (steps, carry) = if (quiet) (0, 0.0)
+                             else InputMap.wheelSteps(world0#wheelAcc, frame#wheel);
+        let world = { wheelAcc = carry,
+                      wheelHold = world0#wheelHold and not quiet | world0 };
         if (NovelLog.isOpen(world#log))
-            logInteract(frame, world)
-        else if (frame#wheel > 0.0 or InputMap.firstTap(tapTable(), frame) == Some(Act.Log))
+            logInteract(frame, steps, world)
+        else if ((steps > 0 and not world#wheelHold)
+                 or InputMap.firstTap(tapTable(), frame) == Some(Act.Log))
             World.openLog(world)
         else {
             let hit = UiFocus.hitTestUi(world#ui, frame#viewport, frame#cursor);
@@ -45,13 +55,11 @@ mod Controls {
 
     /// ログ表示中: ホイール / ↑↓ で遡る。スクロールは両端で止まるだけで、
     /// 誤って回しすぎても閉じない。閉じるのはクリック / Z / X の明示操作だけ。
-    def logInteract(frame: App.Frame, world: World.World): World.World =
+    def logInteract(frame: App.Frame, steps: Int32, world: World.World): World.World =
         if (frame#mouseClicked)
             World.closeLog(world)
-        else if (frame#wheel > 0.0)
-            World.scrollLog(wheelLines(), world)
-        else if (frame#wheel < 0.0)
-            World.scrollLog(-wheelLines(), world)
+        else if (steps != 0)
+            World.scrollLog(steps * wheelLines(), world)
         else
             match InputMap.firstTap(tapTable(), frame) {
                 case Some(Act.NavPrev) => World.scrollLog(1, world)

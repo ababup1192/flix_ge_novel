@@ -111,24 +111,40 @@ mod TestNovel {
     @Test
     def testLogLinesFormat(): Unit \ Assert =
         // 話者は自分の行(【店主】)、選択肢は「→」の行になる。地の文は話者行を作らない。
-        // (DisplayLine は record なのでタプルへ射影して比べる)
+        // 行の中身はスパンなので、素の文章(plainText)へ射影して比べる。
         let log = NovelLog.empty()
             |> NovelLog.pushLine("店主", "いらっしゃい。")
             |> NovelLog.pushChoice("コーヒー")
             |> NovelLog.pushLine("", "— 夜が更けた。");
         Assert.assertEq(
-            expected = ("【店主】", NovelLog.Kind.Speaker)
-                    :: ("いらっしゃい。", NovelLog.Kind.Body)
-                    :: ("→ 「コーヒー」を選んだ", NovelLog.Kind.Choice)
-                    :: ("— 夜が更けた。", NovelLog.Kind.Body)
+            expected = "【店主】"
+                    :: "いらっしゃい。"
+                    :: "→ 「コーヒー」を選んだ"
+                    :: "— 夜が更けた。"
                     :: Nil,
-            NovelLog.lines(log) |> List.map(l -> (l#text, l#kind)))
+            NovelLog.lines(log) |> List.map(RichText.plainText))
+
+    @Test
+    def testLogColorsSpeakerAndChoice(): Unit \ Assert =
+        // 話者行と選択肢行は自分の色(tint)を持ち、本文は持たない(描画時の基本色で描く)。
+        let log = NovelLog.empty()
+            |> NovelLog.pushLine("店主", "いらっしゃい。")
+            |> NovelLog.pushChoice("コーヒー");
+        let tinted = NovelLog.lines(log)
+            |> List.map(line -> line |> List.forAll(span -> Option.nonEmpty(span#tint)));
+        Assert.assertEq(expected = true :: false :: true :: Nil, tinted)
 
     /// キー・ホイールだけ違う Frame(マウスは触らない)。Controls の入口テスト用。
     def frameWith(wheel: Float64, keys: Set[GameEngine.Key]): App.Frame =
         App.frameOf(prev = Set#{}, current = keys, 0.016, { x = 480.0, y = 270.0 },
             { prevCursor = None, cursor = Vec2.zero() },
             { prevDown = false, down = false, wheel = wheel })
+
+    /// 左クリックのエッジだけ立った Frame(カーソルは原点 = UI には当たらない)。
+    def clickFrame(): App.Frame =
+        App.frameOf(prev = Set#{}, current = Set#{}, 0.016, { x = 480.0, y = 270.0 },
+            { prevCursor = None, cursor = Vec2.zero() },
+            { prevDown = false, down = true, wheel = 0.0 })
 
     @Test
     def testWheelOpensLogAndBottomStops(): Unit \ Assert =
@@ -153,16 +169,60 @@ mod TestNovel {
             (NovelLog.isOpen(opened#log), NovelLog.isOpen(closed#log)))
 
     @Test
-    def testWrapCountsFullwidthAsTwo(): Unit \ Assert =
-        // 半角 1・全角 2 で数えて折り返す。10 単位なら全角 5 文字で 1 行。
-        Assert.assertEq(
-            expected = "あいうえお" :: "かきく" :: Nil,
-            NovelLog.wrap(10, "あいうえおかきく"))
+    def testWheelFractionsAccumulateAcrossFrames(): Unit \ Assert =
+        // トラックパッドの半目盛り × 2 フレームで 1 目盛りぶん = 2 フレーム目でログが開く。
+        let w = settled(start());
+        let half = Controls.interact(frameWith(0.5, Set#{}), w);
+        let opened = Controls.interact(frameWith(0.5, Set#{}), half);
+        Assert.assertEq(expected = (false, true),
+            (NovelLog.isOpen(half#log), NovelLog.isOpen(opened#log)))
 
     @Test
-    def testWrapKeepsAsciiRuns(): Unit \ Assert =
-        // 半角だけなら budget 文字ちょうどまで 1 行に入る。
+    def testWheelResidueDiesWhenIdle(): Unit \ Assert =
+        // ホイールが止まったフレームで端数は捨てられる — 前のジェスチャの残り(-0.9)が
+        // 生き残って、あとの丸 1 目盛りを食わない。
+        let w = settled(start());
+        let drifted = Controls.interact(frameWith(-0.9, Set#{}), w);
+        let idle = Controls.interact(frameWith(0.0, Set#{}), drifted);
+        let opened = Controls.interact(frameWith(1.0, Set#{}), idle);
+        Assert.assertEq(expected = (0.0, true),
+            (idle#wheelAcc, NovelLog.isOpen(opened#log)))
+
+    @Test
+    def testMomentumDoesNotReopenAfterClose(): Unit \ Assert =
+        // クリックで閉じた直後、慣性の上回しが続いていても開き直さない。
+        // ホイールが一度静かになってから回せば、また開く。
+        let opened = Controls.interact(frameWith(1.0, Set#{}), settled(start()));
+        let closed = Controls.interact(clickFrame(), opened);
+        let still = Controls.interact(frameWith(1.0, Set#{}), closed);
+        let calm = Controls.interact(frameWith(0.0, Set#{}), still);
+        let reopened = Controls.interact(frameWith(1.0, Set#{}), calm);
+        Assert.assertEq(expected = (false, false, true),
+            (NovelLog.isOpen(closed#log), NovelLog.isOpen(still#log), NovelLog.isOpen(reopened#log)))
+
+    @Test
+    def testWheelScrollsThreeRowsKeyScrollsOne(): Unit \ Assert =
+        // ログ内のスクロール量: ホイール 1 目盛り = 3 行、↑ キー = 1 行。
+        let opened = World.openLog(atFirstAsk() |> World.pick(0) |> walkToAsk(40));
+        let byWheel = Controls.interact(frameWith(1.0, Set#{}), opened);
+        let byKey = Controls.interact(frameWith(0.0, Set#{GameEngine.Key.Up}), opened);
+        Assert.assertEq(expected = (Some(3), Some(1)),
+            (byWheel#log#view, byKey#log#view))
+
+    @Test
+    def testLogCapsEntries(): Unit \ Assert =
+        // 履歴は 200 件で頭打ち(周回デモで際限なく伸びない)。
+        let logFull = List.range(0, 250) |> List.foldLeft(
+            (acc, i) -> NovelLog.pushLine("語り", "これは ${i} 件目。", acc), NovelLog.empty());
+        Assert.assertEq(expected = 200, List.length(logFull#entries))
+
+    @Test
+    def testLogWrapsByApproxWidth(): Unit \ Assert =
+        // 折返しは半角 1・全角 2 の近似幅(104 単位 = 全角 52 字で折れる)。atlas なしで
+        // 行数が決まるので、スクロールの勘定(maxScroll)が純粋なまま描画の行割りと一致する。
+        let text = List.repeat(60, "あ") |> List.foldLeft(String.concat, "");
+        let log = NovelLog.pushLine("", text, NovelLog.empty());
         Assert.assertEq(
-            expected = "abcde" :: "fg" :: Nil,
-            NovelLog.wrap(5, "abcdefg"))
+            expected = 52 :: 8 :: Nil,
+            NovelLog.lines(log) |> List.map(l -> String.length(RichText.plainText(l))))
 }
