@@ -174,8 +174,13 @@ mod World {
     pub def closeLog(world: World): World =
         { log = NovelLog.close(world#log), wheelHold = true | world }
 
-    pub def scrollLog(delta: Int32, world: World): World =
-        { log = NovelLog.scrollBy(delta, world#log) | world }
+    /// ホイール由来: ピクセルでなめらかに遡る(端数もそのまま位置になる)。
+    pub def scrollLogPx(deltaPx: Float64, world: World): World =
+        { log = NovelLog.scrollPx(deltaPx, world#log) | world }
+
+    /// キー由来: 1 行単位で動かして行の格子に揃える。
+    pub def scrollLogRows(delta: Int32, world: World): World =
+        { log = NovelLog.scrollRows(delta, world#log) | world }
 
     /// F1 リロード: novel_kit の ui.json を読み直す。失敗した分は元の表示のまま残し、
     /// エラー文字列を画面に出す(直して F1 で消える)。

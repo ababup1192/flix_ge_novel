@@ -87,21 +87,21 @@ mod TestNovel {
 
     @Test
     def testLogOpenScrollClose(): Unit \ Assert =
-        // 開くと一番下(遡り 0)。遡りは maxScroll で止まり、最新側は 0 で止まる。閉じると None。
+        // 開くと一番下(遡り 0px)。遡りは maxScrollPx で止まり、最新側は 0 で止まる。閉じると None。
         let longLog = List.range(0, 30) |> List.foldLeft(
             (acc, i) -> NovelLog.pushLine("語り", "これは ${i} 行目のセリフ。", acc), NovelLog.empty());
         let opened = NovelLog.openLog(longLog);
-        let up = NovelLog.scrollBy(999, opened);
-        let down = NovelLog.scrollBy(-999, up);
+        let up = NovelLog.scrollPx(99999.0, opened);
+        let down = NovelLog.scrollPx(-99999.0, up);
         Assert.assertEq(
-            expected = (Some(0), Some(NovelLog.maxScroll(opened)), Some(0), None),
+            expected = (Some(0.0), Some(NovelLog.maxScrollPx(opened)), Some(0.0), None),
             (opened#view, up#view, down#view, NovelLog.close(down)#view))
 
     @Test
     def testLogOverflowsOneScreenByFirstChoice(): Unit \ Assert =
         // 最初の選択肢に着いた時点で履歴が 1 画面を超えている = 遡る(スクロールする)意味がある。
         let asking = atFirstAsk();
-        Assert.assertEq(expected = true, NovelLog.maxScroll(asking#log) > 0)
+        Assert.assertEq(expected = true, NovelLog.maxScrollPx(asking#log) > 0.0)
 
     @Test
     def testLogDoesNotOpenWhenEmpty(): Unit \ Assert =
@@ -154,7 +154,7 @@ mod TestNovel {
         let opened = Controls.interact(frameWith(1.0, Set#{}), w);
         let stillOpen = Controls.interact(frameWith(-1.0, Set#{}), opened);
         Assert.assertEq(
-            expected = (false, true, true, Some(0)),
+            expected = (false, true, true, Some(0.0)),
             (NovelLog.isOpen(w#log), NovelLog.isOpen(opened#log),
              NovelLog.isOpen(stillOpen#log), stillOpen#log#view))
 
@@ -202,12 +202,22 @@ mod TestNovel {
 
     @Test
     def testWheelScrollsThreeRowsKeyScrollsOne(): Unit \ Assert =
-        // ログ内のスクロール量: ホイール 1 目盛り = 3 行、↑ キー = 1 行。
+        // ログ内のスクロール量: ホイール 1 目盛り = 3 行(33px)、↑ キー = 1 行(11px)。
         let opened = World.openLog(atFirstAsk() |> World.pick(0) |> walkToAsk(40));
         let byWheel = Controls.interact(frameWith(1.0, Set#{}), opened);
         let byKey = Controls.interact(frameWith(0.0, Set#{GameEngine.Key.Up}), opened);
-        Assert.assertEq(expected = (Some(3), Some(1)),
+        Assert.assertEq(expected = (Some(33.0), Some(11.0)),
             (byWheel#log#view, byKey#log#view))
+
+    @Test
+    def testTrackpadScrollsByPixelsAndKeySnapsToRow(): Unit \ Assert =
+        // トラックパッドの端数(0.5 目盛り)は 16.5px のなめらかスクロールになり、
+        // そこから ↑ キーは次の行境界(22px)へスナップする = 行単位の操作は生きている。
+        let opened = World.openLog(atFirstAsk() |> World.pick(0) |> walkToAsk(40));
+        let smooth = Controls.interact(frameWith(0.5, Set#{}), opened);
+        let snapped = Controls.interact(frameWith(0.0, Set#{GameEngine.Key.Up}), smooth);
+        Assert.assertEq(expected = (Some(16.5), Some(22.0)),
+            (smooth#log#view, snapped#log#view))
 
     @Test
     def testLogCapsEntries(): Unit \ Assert =

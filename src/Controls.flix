@@ -23,8 +23,9 @@ mod Controls {
         :: (Key.X,     Act.Log)
         :: Nil
 
-    /// ホイール 1 目盛りで動くログの行数(キーの ↑↓ は 1 行ずつ)。
-    def wheelLines(): Int32 = 3
+    /// ホイール 1 目盛りぶんのログの移動量(3 行 × 行高 11px)。トラックパッドの端数
+    /// delta はこの倍率でそのままピクセルになる(なめらかスクロール)。キーの ↑↓ は 1 行。
+    def wheelPxPerNotch(): Float64 = 33.0
 
     /// 毎フレームのシステム: 文字送りと UI 投影を 1 歩進める。
     pub def step(frame: App.Frame, world: World.World): World.World =
@@ -43,7 +44,7 @@ mod Controls {
         let world = { wheelAcc = carry,
                       wheelHold = world0#wheelHold and not quiet | world0 };
         if (NovelLog.isOpen(world#log))
-            logInteract(frame, steps, world)
+            logInteract(frame, world)
         else if ((steps > 0 and not world#wheelHold)
                  or InputMap.firstTap(tapTable(), frame) == Some(Act.Log))
             World.openLog(world)
@@ -53,17 +54,18 @@ mod Controls {
             else talkInteract(frame, hit, world)
         }
 
-    /// ログ表示中: ホイール / ↑↓ で遡る。スクロールは両端で止まるだけで、
-    /// 誤って回しすぎても閉じない。閉じるのはクリック / Z / X の明示操作だけ。
-    def logInteract(frame: App.Frame, steps: Int32, world: World.World): World.World =
+    /// ログ表示中: ホイールはピクセルでなめらかに、↑↓ は 1 行ずつ格子に揃えて遡る。
+    /// スクロールは両端で止まるだけで、誤って回しすぎても閉じない。
+    /// 閉じるのはクリック / Z / X の明示操作だけ。
+    def logInteract(frame: App.Frame, world: World.World): World.World =
         if (frame#mouseClicked)
             World.closeLog(world)
-        else if (steps != 0)
-            World.scrollLog(steps * wheelLines(), world)
+        else if (frame#wheel != 0.0)
+            World.scrollLogPx(frame#wheel * wheelPxPerNotch(), world)
         else
             match InputMap.firstTap(tapTable(), frame) {
-                case Some(Act.NavPrev) => World.scrollLog(1, world)
-                case Some(Act.NavNext) => World.scrollLog(-1, world)
+                case Some(Act.NavPrev) => World.scrollLogRows(1, world)
+                case Some(Act.NavNext) => World.scrollLogRows(-1, world)
                 case Some(Act.Confirm) => World.closeLog(world)
                 case Some(Act.Log)     => World.closeLog(world)
                 case None              => world

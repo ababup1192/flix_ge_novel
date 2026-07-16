@@ -12,11 +12,12 @@ mod NovelLog {
         case Choice({ label = String })
     }
 
-    /// entries は新しい順(先頭が最新)。view は閉じ = None、開き = Some(遡り行数)
-    /// (0 = 一番下 = 最新側。増えるほど過去へ)。
+    /// entries は新しい順(先頭が最新)。view は閉じ = None、開き = Some(遡りピクセル)
+    /// (0.0 = 一番下 = 最新側。増えるほど過去へ)。トラックパッドの端数がそのまま
+    /// 位置になる「なめらかスクロール」で、行単位の操作は scrollRows が格子に揃える。
     pub type alias Log = {
         entries = List[Entry],
-        view = Option[Int32]
+        view = Option[Float64]
     }
 
     pub def empty(): Log = { entries = Nil, view = None }
@@ -39,15 +40,24 @@ mod NovelLog {
 
     /// 一番下(最新)を見ている状態で開く。履歴が空なら開かない(空の画面を出さない)。
     pub def openLog(log: Log): Log =
-        if (List.isEmpty(log#entries)) log else { view = Some(0) | log }
+        if (List.isEmpty(log#entries)) log else { view = Some(0.0) | log }
 
     pub def close(log: Log): Log = { view = None | log }
 
-    /// delta 行ぶん過去へ遡る(負なら最新側へ)。両端で止まる。閉じていれば何もしない。
-    pub def scrollBy(delta: Int32, log: Log): Log =
+    /// deltaPx ピクセルぶん過去へ遡る(負なら最新側へ)。両端で止まる。閉じていれば何もしない。
+    /// ホイールの端数もそのまま位置になる(なめらかスクロール)。
+    pub def scrollPx(deltaPx: Float64, log: Log): Log =
         match log#view {
             case None    => log
-            case Some(s) => { view = Some(UiScroll.scrollBy(delta, sizeOf(log), s)) | log }
+            case Some(s) => { view = Some(UiScroll.scrollByPx(deltaPx, sizePx(log), s)) | log }
+        }
+
+    /// delta 行ぶん動かして行の格子に揃える(キーの ↑↓ 用)。ピクセル位置の途中からでも
+    /// 次の行境界へ届く — なめらかスクロールと行単位の操作の同居。
+    pub def scrollRows(delta: Int32, log: Log): Log =
+        match log#view {
+            case None    => log
+            case Some(s) => { view = Some(UiScroll.stepRow(rowH(), delta, sizePx(log), s)) | log }
         }
 
     // ── 行組み(純粋。テストはここを固定する) ──
@@ -55,8 +65,11 @@ mod NovelLog {
     /// 表示 1 行(色つきスパンの列)。話者行・選択肢行は色を自分で持つ。
     pub type alias DisplayLine = List[RichText.Span]
 
-    /// 1 画面に見せる行数。log.ui.json のパネル寸法と対。
-    pub def visibleLines(): Int32 = 18
+    /// 行の高さ(fontSize 8 + 行間 3)。log.ui.json のパネル寸法と対。
+    def rowH(): Float64 = 11.0
+
+    /// 本文の窓の高さ(18 行ぶん)。覆い板(coverTop/coverBottom)の内側と対。
+    def viewportPx(): Float64 = 198.0
 
     /// 折返し幅(半角単位)。fontSize 8 の PixelMplus10 は半角ちょうど 4px なので、
     /// 104 単位 = 416px。描画側(body)の maxWidth 436px と右端の ▲▼(x=446)に対して
@@ -86,11 +99,11 @@ mod NovelLog {
     def wrap(spans: List[RichText.Span]): List[DisplayLine] =
         RichText.wrapLinesBy(charUnits, lineBudget(), spans)
 
-    /// これ以上遡れない行数(表示行数を引いた残り)。
-    pub def maxScroll(log: Log): Int32 = UiScroll.maxOffset(sizeOf(log))
+    /// これ以上遡れないピクセル数(窓の高さを引いた残り)。
+    pub def maxScrollPx(log: Log): Float64 = UiScroll.maxOffsetPx(sizePx(log))
 
-    def sizeOf(log: Log): { content = Int32, viewport = Int32 } =
-        { content = List.length(lines(log)), viewport = visibleLines() }
+    def sizePx(log: Log): { contentPx = Float64, viewportPx = Float64 } =
+        { contentPx = Int32.toFloat64(List.length(lines(log))) * rowH(), viewportPx = viewportPx() }
 
     // ── UiStore / 描画への投影(名前パスは log.ui.json の宣言と対) ──
 
@@ -99,32 +112,35 @@ mod NovelLog {
         UiStore.setVisible("novel_log", isOpen(log), ui)
 
     /// 見えている範囲の行と、上下に「まだある」印(▲▼)を描く。閉じていれば空。
+    /// ピクセル位置の途中では部分行も描き、窓の端からはみ出すぶんは log.ui.json の
+    /// 覆い板(パネル色の coverTop / coverBottom)が隠す — クリップの代わり。
     pub def body(atlas: FontAtlas, log: Log): List[Render.PlacedItem] =
         match log#view {
             case None => Nil
-            case Some(offset) => {
+            case Some(offsetPx) => {
                 let all = lines(log);
-                let size = { content = List.length(all), viewport = visibleLines() };
-                let shown = all |> List.drop(UiScroll.top(size, offset)) |> List.take(visibleLines());
+                let size = { contentPx = Int32.toFloat64(List.length(all)) * rowH(), viewportPx = viewportPx() };
+                let w = UiScroll.rowWindow(rowH(), size, offsetPx);
+                let shown = all |> List.drop(w#first) |> List.take(w#count);
                 let lineItems = shown |> List.zipWithIndex |> List.flatMap(pair -> {
                     let (i, line) = pair;
                     RichText.place(
                         { atlas = atlas, size = 8.0, baseTint = bodyColor(),
-                          z = zBody(), pos = { x = 22.0, y = 30.0 + Int32.toFloat64(i) * 11.0 },
+                          z = zBody(), pos = { x = 22.0, y = 30.0 - w#shift + Int32.toFloat64(i) * rowH() },
                           maxWidth = 436.0, lineGap = 0.0 },
                         line)
                 });
-                List.append(lineItems, markers(size, offset, atlas))
+                List.append(lineItems, markers(size, offsetPx, atlas))
             }
         }
 
     /// 画面の外にまだ行があるときだけ、右端に ▲(上) / ▼(下) を出す。
-    def markers(size: { content = Int32, viewport = Int32 }, offset: Int32, atlas: FontAtlas): List[Render.PlacedItem] =
-        let up = if (UiScroll.moreAbove(size, offset))
+    def markers(size: { contentPx = Float64, viewportPx = Float64 }, offsetPx: Float64, atlas: FontAtlas): List[Render.PlacedItem] =
+        let up = if (UiScroll.moreAbovePx(size, offsetPx))
             { at = { x = 446.0, y = 30.0 },
               item = Render.textTinted("▲", atlas, 8.0, hintColor(), zBody()) } :: Nil
         else Nil;
-        let down = if (UiScroll.moreBelow(size, offset))
+        let down = if (UiScroll.moreBelowPx(size, offsetPx))
             { at = { x = 446.0, y = 217.0 },
               item = Render.textTinted("▼", atlas, 8.0, hintColor(), zBody()) } :: Nil
         else Nil;
